@@ -19,7 +19,20 @@
   when a configured `:http_client` module is not available.
 - tzdata release version shipped with this library is now 2026f instead of 2026d.
   This includes Manitoba's move to permanent -05 (2026e) and Cuba staying on
-  -04 through 2027-11-07 (2026f).
+  -04 through 2027-11-07 (2026f). The shipped data is built with the fixes
+  below.
+
+### Fixed
+
+- Use `+00` instead of `00` as the abbreviation for zones using `%z` at a zero
+  UTC offset, like zic does. This affects Africa/Casablanca, Africa/El_Aaiun,
+  America/Scoresbysund, Atlantic/Azores and Atlantic/Madeira. (bardrop)
+- Fix historical periods at the start of a zone line where a rule from an
+  earlier year is still in effect. For example America/Phoenix showed MST
+  instead of MWT from 1944-04-01 to 1944-10-01, and Europe/Budapest showed CET
+  instead of CEST from 1941-04-07 to 1942-11-02. Other affected zones include
+  America/Argentina/San_Luis, Asia/Manila, Europe/Belgrade and Europe/Kyiv.
+  (bardrop)
 
 ## [1.2.2] - 2026-09-25
 
