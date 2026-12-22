@@ -2,6 +2,49 @@
 
 ## [Unreleased]
 
+### Removed
+
+- Hackney support (`Tzdata.HTTPClient.Hackney`) has been removed, along with
+  the optional `:hackney` dependency. Tzdata now only uses the `:httpc` client
+  built into Erlang/OTP. If your config sets
+  `config :tzdata, :http_client, Tzdata.HTTPClient.Hackney`, remove that line.
+
+### Changed
+
+- On Erlang/OTP versions where the built-in `:httpc` client cannot verify TLS
+  certificates (Erlang/OTP < 25, or no OS-trusted CA certificates available),
+  Tzdata no longer checks for updates. Instead it logs a warning at startup
+  saying that the Erlang/OTP version is too old and automatic checking is not
+  happening, and recommends Erlang/OTP 27.3.4.19 or newer. The same applies
+  when a configured `:http_client` module is not available.
+- tzdata release version shipped with this library is now 2026f instead of 2026d.
+  This includes Manitoba's move to permanent -05 (2026e) and Cuba staying on
+  -04 through 2027-11-07 (2026f). The shipped data is built with the fixes
+  below.
+
+### Fixed
+
+- Use `+00` instead of `00` as the abbreviation for zones using `%z` at a zero
+  UTC offset, like zic does. This affects Africa/Casablanca, Africa/El_Aaiun,
+  America/Scoresbysund, Atlantic/Azores and Atlantic/Madeira. (bardrop)
+- Fix historical periods at the start of a zone line where a rule from an
+  earlier year is still in effect. For example America/Phoenix showed MST
+  instead of MWT from 1944-04-01 to 1944-10-01, and Europe/Budapest showed CET
+  instead of CEST from 1941-04-07 to 1942-11-02. Other affected zones include
+  America/Argentina/San_Luis, Asia/Manila, Europe/Belgrade and Europe/Kyiv.
+  (bardrop)
+- Fix spurious short historical periods, mostly an hour long, when a zone line
+  change is followed right away by a rule change and local clocks never went
+  back. For example America/Indiana/Knox now goes straight from EST to CDT on
+  2006-04-02. Other affected zones include America/Iqaluit, America/Santiago,
+  Asia/Samarkand, Asia/Tbilisi, Europe/Berlin, Europe/Minsk and
+  Europe/Volgograd.
+- Fix wrong historical abbreviations when a zone line starts using another rule
+  set: Asia/Shanghai is now CST instead of CDT from 1949 to 1986, and Asia/Gaza
+  and Asia/Hebron are EET instead of EEST from 1948 to 1957.
+- Use the seconds of the time when a zone line ends instead of ignoring them.
+  This affects the Alaska zones in 1867 and Europe/Brussels in 1892.
+
 ## [1.2.2] - 2026-09-25
 
 ### Fixed

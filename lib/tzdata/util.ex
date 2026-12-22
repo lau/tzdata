@@ -238,7 +238,7 @@ defmodule Tzdata.Util do
     regex_year_date = ~r/(?<year>\d+)[\s]+(?<month>[^\s]+)[\s]+(?<date>[^\s]*)/
 
     regex_year_date_time =
-      ~r/(?<year>\d+)[\s]+(?<month>[^\s]+)[\s]+(?<date>[^\s]+)[\s]+(?<hour>[^\s]*):(?<min>[^\s]*)/
+      ~r/(?<year>\d+)[\s]+(?<month>[^\s]+)[\s]+(?<date>[^\s]+)[\s]+(?<hour>\d+):(?<min>\d+)(:(?<sec>\d+))?(?<modifier>[^\s]*)/
 
     cond do
       Regex.match?(regex_year_date_time, input_date_string) ->
@@ -269,8 +269,11 @@ defmodule Tzdata.Util do
     {year_calculated, month_calculated, day_calculated} =
       tz_day_to_date(year, month_number, map["date"])
 
+    # most times do not have seconds
+    seconds = if map["sec"] == "", do: 0, else: to_int(map["sec"])
+
     {{{year_calculated, month_calculated, day_calculated},
-      {to_int(map["hour"]), to_int(map["min"]), 00}}, time_modifier(map["min"])}
+      {to_int(map["hour"]), to_int(map["min"]), seconds}}, time_modifier(map["modifier"])}
   end
 
   def transform_until_datetime(:year_date, map) do
