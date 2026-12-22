@@ -30,6 +30,13 @@ defmodule UtilTest do
 
     assert TzUtil.transform_until_datetime("1992 Sep lastSat") ==
              {{{1992, 9, 26}, {0, 0, 0}}, :wall}
+
+    # with seconds
+    assert TzUtil.transform_until_datetime("1867 Oct 19  0:31:13u") ==
+             {{{1867, 10, 19}, {0, 31, 13}}, :utc}
+
+    assert TzUtil.transform_until_datetime("1892 May  1 00:17:30") ==
+             {{{1892, 5, 1}, {0, 17, 30}}, :wall}
   end
 
   test "month_number_for_month_name" do

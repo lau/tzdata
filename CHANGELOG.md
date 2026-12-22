@@ -33,6 +33,17 @@
   instead of CEST from 1941-04-07 to 1942-11-02. Other affected zones include
   America/Argentina/San_Luis, Asia/Manila, Europe/Belgrade and Europe/Kyiv.
   (bardrop)
+- Fix spurious short historical periods, mostly an hour long, when a zone line
+  change is followed right away by a rule change and local clocks never went
+  back. For example America/Indiana/Knox now goes straight from EST to CDT on
+  2006-04-02. Other affected zones include America/Iqaluit, America/Santiago,
+  Asia/Samarkand, Asia/Tbilisi, Europe/Berlin, Europe/Minsk and
+  Europe/Volgograd.
+- Fix wrong historical abbreviations when a zone line starts using another rule
+  set: Asia/Shanghai is now CST instead of CDT from 1949 to 1986, and Asia/Gaza
+  and Asia/Hebron are EET instead of EEST from 1948 to 1957.
+- Use the seconds of the time when a zone line ends instead of ignoring them.
+  This affects the Alaska zones in 1867 and Europe/Brussels in 1892.
 
 ## [1.2.2] - 2026-09-25
 

@@ -25,6 +25,18 @@ defmodule Tzdata.PeriodBuilder do
   # offset. Adjacent periods that are identical in every way that matters to
   # an observer (abbreviation and offsets) are merged into one, so a period
   # boundary always corresponds to a real, observable transition.
+  #
+  # A period is dropped if the local clock never gets past the local time at
+  # which the period before it ended. The period after it then starts right
+  # away. E.g. America/Indiana/Knox went from EST to CST at 2006-04-02 02:00
+  # and the US rules went from CST to CDT at 02:00 that same day. Clocks did
+  # not show 01:00-02:00 again: it went straight from EST to CDT. zic does the
+  # same (see "skip unwanted transitions" in zic.c).
+  defp merge_redundant_periods([a, b, c | rest])
+       when is_integer(b.until.wall) and b.until.wall <= a.until.wall do
+    merge_redundant_periods([a, start_period_at(c, b.from.utc) | rest])
+  end
+
   defp merge_redundant_periods([a, b | rest]) do
     if mergeable?(a, b) do
       merge_redundant_periods([%{a | until: b.until} | rest])
@@ -38,6 +50,16 @@ defmodule Tzdata.PeriodBuilder do
   defp mergeable?(a, b) do
     a.until.utc == b.from.utc and a.zone_abbr == b.zone_abbr and a.std_off == b.std_off and
       a.utc_off == b.utc_off
+  end
+
+  defp start_period_at(period, utc) do
+    from = %{
+      utc: utc,
+      standard: standard_time_from_utc(utc, period.utc_off),
+      wall: wall_time_from_utc(utc, period.utc_off, period.std_off)
+    }
+
+    %{period | from: from}
   end
 
   defp zone(btz_data, zone_name) do
@@ -76,9 +98,7 @@ defmodule Tzdata.PeriodBuilder do
     h_calc_next_zone_line(btz_data, period, until_utc, zone_line_tl, nil)
   end
 
-  def calc_periods(btz_data, [zone_line_hd | zone_line_tl], from, zone_hd_rules, letter) do
-    # we start out by assuming there is no offset. the rules might change this
-    std_off = 0
+  def calc_periods(btz_data, [zone_line_hd | zone_line_tl], from, zone_hd_rules, _letter) do
     utc_off = zone_line_hd.gmtoff
     from_standard_time = standard_time_from_utc(from, utc_off)
     zone_line_limit = Map.get(zone_line_hd, :until)
@@ -109,10 +129,13 @@ defmodule Tzdata.PeriodBuilder do
 
     # A rule from an earlier year can still be in effect when this zone line
     # starts (e.g. the US war time rule of 1942 for America/Phoenix in 1944).
-    # Start out with that rule's save and letter.
+    # Start out with that rule's save and letter. If there is no such rule we
+    # start out with no offset, and no letter: the letter of the previous zone
+    # line can be from another rule set. E.g. Asia/Shanghai was on CDT when the
+    # PRC rules began in 1949, but has no PRC rule in effect before 1986.
     {std_off, letter} =
       case rule_in_effect_before_year(btz_data, zone_hd_rules, from, from_standard_time_year) do
-        nil -> {std_off, letter}
+        nil -> {0, nil}
         rule -> {rule.save, rule.letter}
       end
 

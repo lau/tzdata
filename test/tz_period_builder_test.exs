@@ -514,6 +514,66 @@ defmodule Tzdata.PeriodBuilderTest do
     assert period.until.utc == ~G[1942-11-02T01:00:00]
   end
 
+  # The expected values in the next three tests are the same as zic's.
+  test "drops a period that the local clock never gets past", %{map: map} do
+    # The zone line switches to US rules at 02:00 EST and the US rules switch to
+    # DST at 02:00 CST the same day. There is no hour of CST in between.
+    [est, cdt] =
+      calc_periods(map, "America/Indiana/Knox")
+      |> Enum.filter(&(&1.until.utc in [~G[2006-04-02T07:00:00], ~G[2006-10-29T07:00:00]]))
+
+    assert {est.zone_abbr, est.utc_off, est.std_off} == {"EST", -18000, 0}
+
+    assert cdt == %{
+             std_off: 3600,
+             utc_off: -21600,
+             zone_abbr: "CDT",
+             from: %{
+               utc: ~G[2006-04-02T07:00:00],
+               standard: ~G[2006-04-02T01:00:00],
+               wall: ~G[2006-04-02T02:00:00]
+             },
+             until: %{
+               utc: ~G[2006-10-29T07:00:00],
+               standard: ~G[2006-10-29T01:00:00],
+               wall: ~G[2006-10-29T02:00:00]
+             }
+           }
+
+    for {zone, from, abbr, total_off} <- [
+          {"America/Iqaluit", ~G[1999-10-31T06:00:00], "CST", -21600},
+          {"America/Santiago", ~G[1927-09-01T04:42:45], "-04", -14400},
+          # stays on +05 until October 1997, without an hour of +04 in March
+          {"Asia/Tbilisi", ~G[1996-03-30T20:00:00], "+05", 18000},
+          {"Europe/Berlin", ~G[1945-05-24T00:00:00], "CEMT", 10800}
+        ] do
+      period = calc_periods(map, zone) |> Enum.find(&(&1.from.utc == from))
+      assert {zone, period.zone_abbr, period.utc_off + period.std_off} == {zone, abbr, total_off}
+      test_for_overlaps(map, zone)
+    end
+
+    tbilisi = calc_periods(map, "Asia/Tbilisi")
+    assert Enum.any?(tbilisi, &(&1.until.utc == ~G[1997-10-25T19:00:00]))
+    refute Enum.any?(tbilisi, &(&1.from.utc == ~G[1997-03-29T20:00:00]))
+  end
+
+  test "a zone line does not inherit the letter of another rule set", %{map: map} do
+    # Shanghai was on CDT (Shang rules) when the zone line with PRC rules started.
+    # The first PRC rule is from 1986, so until then it is CST.
+    period =
+      calc_periods(map, "Asia/Shanghai") |> Enum.find(&(&1.from.utc == ~G[1949-05-27T15:00:00]))
+
+    assert period.until.utc == ~G[1986-05-03T18:00:00]
+    assert {period.zone_abbr, period.utc_off, period.std_off} == {"CST", 28800, 0}
+  end
+
+  test "uses the seconds of a zone line's until time", %{map: map} do
+    assert [%{until: %{utc: ~G[1867-10-19T00:31:13]}} | _] = calc_periods(map, "America/Juneau")
+
+    assert [_, %{zone_abbr: "BMT", until: %{utc: ~G[1892-05-01T00:00:00]}} | _] =
+             calc_periods(map, "Europe/Brussels")
+  end
+
   test "no zone periods go back in time", %{map: map} do
     invalid_periods =
       for zone <- map.zone_list,
