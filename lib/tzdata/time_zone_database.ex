@@ -54,7 +54,7 @@ defmodule Tzdata.TimeZoneDatabase do
           {:error, :time_zone_not_found} | {:gap, [Calendar.TimeZoneDatabase.time_zone_period()]}
   defp gap_for_time_zone(time_zone, gregorian_seconds) do
     # Gap in wall time
-    case Tzdata.periods(time_zone) do
+    case Tzdata.periods_around_time(time_zone, gregorian_seconds) do
       {:error, :not_found} ->
         {:error, :time_zone_not_found}
 
