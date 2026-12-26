@@ -240,8 +240,13 @@ defmodule Tzdata do
                                                  @years_in_the_future_where_precompiled_periods_are_used,
                                                1, 1}, {0, 0, 0}}
                                            )
-  defp possible_periods_for_zone_and_time(zone_name, time_point, time_type)
-       when time_point >= @point_from_which_to_use_dynamic_periods do
+
+  # Like periods/1, but also works for points in time that are later than the
+  # precompiled periods. The result includes the periods right before and right
+  # after `time_point`, also when `time_point` is in a gap in wall time.
+  @doc false
+  def periods_around_time(zone_name, time_point)
+      when time_point >= @point_from_which_to_use_dynamic_periods do
     if Tzdata.FarFutureDynamicPeriods.zone_in_30_years_in_eternal_period?(zone_name) do
       periods(zone_name)
     else
@@ -250,9 +255,16 @@ defmodule Tzdata do
       if link_status == nil do
         Tzdata.FarFutureDynamicPeriods.periods_for_point_in_time(time_point, zone_name)
       else
-        possible_periods_for_zone_and_time(link_status, time_point, time_type)
+        periods_around_time(link_status, time_point)
       end
     end
+  end
+
+  def periods_around_time(zone_name, _time_point), do: periods(zone_name)
+
+  defp possible_periods_for_zone_and_time(zone_name, time_point, _time_type)
+       when time_point >= @point_from_which_to_use_dynamic_periods do
+    periods_around_time(zone_name, time_point)
   end
 
   defp possible_periods_for_zone_and_time(zone_name, time_point, time_type) do
